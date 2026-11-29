@@ -5,7 +5,7 @@ For building some libraries that is inconvenient for integration by source+CMake
 Libraries to build:
 
 - zlib
-- hdf5
+- hdf5 with the Bitshuffle + LZ4 plugin
 - cgns
 - parmetis+metis
 - cantera (chemistry, requires SCons)
@@ -168,3 +168,18 @@ update with remote:
 ```bash
 git -c protocol.file.allow=always submodule update --init --remote --recursive
 ```
+## HDF5 Bitshuffle + LZ4
+
+The parallel HDF5 build includes a pinned LZ4 static library and the Bitshuffle
+HDF5 plugin. Build the HDF5 portion with the MPI compiler used by the consumer.
+
+```sh
+CC=mpicc CXX=mpicxx python3 cfd_externals_build.py --libs zlib,hdf5
+```
+
+HDF5 1.14 discovers the plugin in `<prefix>/lib/hdf5/plugin`. For an existing
+parallel HDF5 installation, `--libs bitshuffle` adds the filter to that
+prefix without rebuilding HDF5. If the installation uses a different
+compiled search path, or after relocating it, add the plugin directory to
+`HDF5_PLUGIN_PATH` on every rank. A VTK or Python reader using another HDF5
+installation also needs a compatible plugin. Files use filter ID 32008.

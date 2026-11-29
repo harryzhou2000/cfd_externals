@@ -11,8 +11,9 @@ import shlex
 import shutil
 import subprocess
 
-BASE_LIBS = ["zlib", "hdf5", "cgns", "parmetis_fix", "cantera"]
+BASE_LIBS = ["zlib", "lz4", "hdf5", "bitshuffle", "cgns", "parmetis_fix", "cantera"]
 ROOT = Path(__file__).resolve().parent
+HDF_PLUGIN_DIR = Path("lib/hdf5/plugin")
 
 
 def parse_args(argv=None):
@@ -44,6 +45,13 @@ def parse_args(argv=None):
         parser.error("unknown library in --libs")
     if "amgx" in libs and not args.amgx:
         parser.error("AMGX selection requires --amgx and --cuda-architectures")
+    if "hdf5" in libs:
+        libs = [lib for lib in libs if lib != "bitshuffle"]
+        libs.insert(libs.index("hdf5") + 1, "bitshuffle")
+    if "bitshuffle" in libs:
+        libs = [lib for lib in libs if lib != "lz4"]
+        before = libs.index("hdf5") if "hdf5" in libs else libs.index("bitshuffle")
+        libs.insert(before, "lz4")
     args.libs = list(dict.fromkeys(["caliper"] + libs + (["amgx"] if args.amgx else [])))
     return args
 
@@ -56,6 +64,11 @@ def base_settings(root):
     settings = {}
     settings["zlib"] = [
         ("CMAKE_BUILD_TYPE", "RELEASE"),
+    ]
+    settings["lz4"] = [
+        ("LZ4_BUILD_CLI", "OFF"),
+        ("BUILD_SHARED_LIBS", "OFF"),
+        ("BUILD_STATIC_LIBS", "ON"),
     ]
 
     settings["hdf5"] = [
@@ -124,6 +137,11 @@ def cmake_options(lib, args):
         if args.cuda_host_compiler:
             options["CMAKE_CXX_COMPILER"] = str(args.cuda_host_compiler.resolve())
             options["CMAKE_CUDA_HOST_COMPILER"] = str(args.cuda_host_compiler.resolve())
+    elif lib == "bitshuffle":
+        options["CFD_HDF_PLUGIN_DIR"] = str(HDF_PLUGIN_DIR)
+    elif lib == "hdf5":
+        options.update(base_settings(ROOT)[lib])
+        options["H5_DEFAULT_PLUGINDIR"] = str(args.prefix.resolve() / HDF_PLUGIN_DIR)
     else:
         options.update(base_settings(ROOT)[lib])
     return options
@@ -136,7 +154,8 @@ def run(command, args, env, cwd=None):
 
 
 def verify_source(lib, source, pin):
-    if not (source / "CMakeLists.txt").is_file():
+    entry = {"lz4": "build/cmake/CMakeLists.txt", "bitshuffle": "src/bshuf_h5filter.c"}.get(lib, "CMakeLists.txt")
+    if not (source / entry).is_file():
         raise RuntimeError(f"{lib} source is absent; initialize its submodule or unpack the source bundle")
     if (source / ".git").exists():
         revision = subprocess.check_output(["git", "-C", str(source), "rev-parse", "HEAD"], text=True).strip()
@@ -206,7 +225,12 @@ def main(argv=None):
             continue
         build = args.build_root / ("build_" + lib)
         options = cmake_options(lib, args)
-        configure = ["cmake", "-S", source, "-B", build]
+        cmake_source = source
+        if lib == "lz4":
+            cmake_source = source / "build" / "cmake"
+        elif lib == "bitshuffle":
+            cmake_source = ROOT / "cmake" / "bitshuffle"
+        configure = ["cmake", "-S", cmake_source, "-B", build]
         # Preserve existing generators. Prefer Ninja only for a fresh directory.
         if not (build / "CMakeCache.txt").exists() and not env.get("CMAKE_GENERATOR") and shutil.which("ninja"):
             configure += ["-G", "Ninja"]
@@ -217,7 +241,7 @@ def main(argv=None):
             command += ["--target", "amgx", "amgxsh", "amgx_capi"]
         run(command, args, env)
         run(["cmake", "--install", build, "--config", "Release"], args, env)
-        if lib in pins and not args.dry_run:
+        if lib in ("caliper", "amgx") and not args.dry_run:
             write_manifest(lib, args, pins[lib], options)
 
 

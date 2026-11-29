@@ -20,3 +20,9 @@
 [submodule "repos/amgx"]
 	path = repos/amgx
 	url = https://github.com/harryzhou2000/AMGX.git
+[submodule "repos/lz4"]
+	path = repos/lz4
+	url = https://github.com/lz4/lz4.git
+[submodule "repos/bitshuffle"]
+	path = repos/bitshuffle
+	url = https://github.com/kiyo-masui/bitshuffle.git

@@ -1,4 +1,14 @@
 {
+  "lz4": {
+    "repository": "https://github.com/lz4/lz4.git",
+    "revision": "ebb370ca83af193212df4dcbadcc5d87bc0de2f0",
+    "version": "1.10.0"
+  },
+  "bitshuffle": {
+    "repository": "https://github.com/kiyo-masui/bitshuffle.git",
+    "revision": "52aec3b80d05606c090956aecfe868489d96b95c",
+    "version": "0.5.2"
+  },
   "caliper": {
     "repository": "https://github.com/LLNL/Caliper.git",
     "revision": "c4efbd8b15186cb9854bbd57b99c569dd91867f8",
