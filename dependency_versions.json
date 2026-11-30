@@ -1,4 +1,14 @@
 {
+  "zstd": {
+    "repository": "https://github.com/facebook/zstd.git",
+    "revision": "f8745da6ff1ad1e7bab384bd1f9d742439278e99",
+    "version": "1.5.7"
+  },
+  "hdf5_plugins": {
+    "repository": "https://github.com/HDFGroup/hdf5_plugins.git",
+    "revision": "49d710ce7e28ba8e983471dc04afeac84493079e",
+    "filter": "Zstandard (32015)"
+  },
   "lz4": {
     "repository": "https://github.com/lz4/lz4.git",
     "revision": "ebb370ca83af193212df4dcbadcc5d87bc0de2f0",

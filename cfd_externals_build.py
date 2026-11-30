@@ -11,7 +11,7 @@ import shlex
 import shutil
 import subprocess
 
-BASE_LIBS = ["zlib", "lz4", "hdf5", "bitshuffle", "cgns", "parmetis_fix", "cantera"]
+BASE_LIBS = ["zlib", "lz4", "zstd", "hdf5", "bitshuffle", "hdf5_zstd", "cgns", "parmetis_fix", "cantera"]
 ROOT = Path(__file__).resolve().parent
 HDF_PLUGIN_DIR = Path("lib/hdf5/plugin")
 
@@ -46,12 +46,14 @@ def parse_args(argv=None):
     if "amgx" in libs and not args.amgx:
         parser.error("AMGX selection requires --amgx and --cuda-architectures")
     if "hdf5" in libs:
-        libs = [lib for lib in libs if lib != "bitshuffle"]
-        libs.insert(libs.index("hdf5") + 1, "bitshuffle")
-    if "bitshuffle" in libs:
-        libs = [lib for lib in libs if lib != "lz4"]
-        before = libs.index("hdf5") if "hdf5" in libs else libs.index("bitshuffle")
-        libs.insert(before, "lz4")
+        libs = [lib for lib in libs if lib not in ("bitshuffle", "hdf5_zstd")]
+        after = libs.index("hdf5") + 1
+        libs[after:after] = ["bitshuffle", "hdf5_zstd"]
+    for codec, plugin in (("lz4", "bitshuffle"), ("zstd", "hdf5_zstd")):
+        if plugin in libs:
+            libs = [lib for lib in libs if lib != codec]
+            before = libs.index("hdf5") if "hdf5" in libs else libs.index(plugin)
+            libs.insert(before, codec)
     args.libs = list(dict.fromkeys(["caliper"] + libs + (["amgx"] if args.amgx else [])))
     return args
 
@@ -69,6 +71,14 @@ def base_settings(root):
         ("LZ4_BUILD_CLI", "OFF"),
         ("BUILD_SHARED_LIBS", "OFF"),
         ("BUILD_STATIC_LIBS", "ON"),
+    ]
+    settings["zstd"] = [
+        ("ZSTD_BUILD_PROGRAMS", "OFF"),
+        ("ZSTD_BUILD_TESTS", "OFF"),
+        ("ZSTD_BUILD_SHARED", "OFF"),
+        ("ZSTD_BUILD_STATIC", "ON"),
+        ("ZSTD_MULTITHREAD_SUPPORT", "OFF"),
+        ("CMAKE_POSITION_INDEPENDENT_CODE", "ON"),
     ]
 
     settings["hdf5"] = [
@@ -137,7 +147,7 @@ def cmake_options(lib, args):
         if args.cuda_host_compiler:
             options["CMAKE_CXX_COMPILER"] = str(args.cuda_host_compiler.resolve())
             options["CMAKE_CUDA_HOST_COMPILER"] = str(args.cuda_host_compiler.resolve())
-    elif lib == "bitshuffle":
+    elif lib in ("bitshuffle", "hdf5_zstd"):
         options["CFD_HDF_PLUGIN_DIR"] = str(HDF_PLUGIN_DIR)
     elif lib == "hdf5":
         options.update(base_settings(ROOT)[lib])
@@ -154,7 +164,12 @@ def run(command, args, env, cwd=None):
 
 
 def verify_source(lib, source, pin):
-    entry = {"lz4": "build/cmake/CMakeLists.txt", "bitshuffle": "src/bshuf_h5filter.c"}.get(lib, "CMakeLists.txt")
+    entry = {
+        "lz4": "build/cmake/CMakeLists.txt",
+        "zstd": "build/cmake/CMakeLists.txt",
+        "bitshuffle": "src/bshuf_h5filter.c",
+        "hdf5_plugins": "ZSTD/src/H5Zzstd.c",
+    }.get(lib, "CMakeLists.txt")
     if not (source / entry).is_file():
         raise RuntimeError(f"{lib} source is absent; initialize its submodule or unpack the source bundle")
     if (source / ".git").exists():
@@ -200,9 +215,10 @@ def main(argv=None):
     env["CMAKE_PREFIX_PATH"] = str(args.prefix) + (os.pathsep + env["CMAKE_PREFIX_PATH"] if env.get("CMAKE_PREFIX_PATH") else "")
     pins = json.loads((ROOT / "dependency_versions.json").read_text())
     for lib in args.libs:
-        source = ROOT / "repos" / lib
-        if lib in pins:
-            verify_source(lib, source, pins[lib])
+        source_name = "hdf5_plugins" if lib == "hdf5_zstd" else lib
+        source = ROOT / "repos" / source_name
+        if source_name in pins:
+            verify_source(source_name, source, pins[source_name])
         if lib == "cantera":
             if not args.dry_run:
                 if not shutil.which("scons"):
@@ -226,10 +242,10 @@ def main(argv=None):
         build = args.build_root / ("build_" + lib)
         options = cmake_options(lib, args)
         cmake_source = source
-        if lib == "lz4":
+        if lib in ("lz4", "zstd"):
             cmake_source = source / "build" / "cmake"
-        elif lib == "bitshuffle":
-            cmake_source = ROOT / "cmake" / "bitshuffle"
+        elif lib in ("bitshuffle", "hdf5_zstd"):
+            cmake_source = ROOT / "cmake" / lib
         configure = ["cmake", "-S", cmake_source, "-B", build]
         # Preserve existing generators. Prefer Ninja only for a fresh directory.
         if not (build / "CMakeCache.txt").exists() and not env.get("CMAKE_GENERATOR") and shutil.which("ninja"):

@@ -26,3 +26,9 @@
 [submodule "repos/bitshuffle"]
 	path = repos/bitshuffle
 	url = https://github.com/kiyo-masui/bitshuffle.git
+[submodule "repos/zstd"]
+	path = repos/zstd
+	url = https://github.com/facebook/zstd.git
+[submodule "repos/hdf5_plugins"]
+	path = repos/hdf5_plugins
+	url = https://github.com/HDFGroup/hdf5_plugins.git

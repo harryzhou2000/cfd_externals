@@ -34,12 +34,13 @@ class BuildPolicyTest(unittest.TestCase):
         for pin in pins.values():
             self.assertRegex(pin["revision"], r"^[0-9a-f]{40}$")
 
-    def test_hdf5_build_installs_bitshuffle_after_its_dependencies(self):
+    def test_hdf5_build_installs_filters_after_their_dependencies(self):
         args = builder.parse_args(["--libs", "zlib,hdf5"])
-        self.assertEqual(args.libs, ["caliper", "zlib", "lz4", "hdf5", "bitshuffle"])
+        self.assertEqual(args.libs, ["caliper", "zlib", "lz4", "zstd", "hdf5", "bitshuffle", "hdf5_zstd"])
         self.assertEqual(builder.cmake_options("hdf5", args)["H5_DEFAULT_PLUGINDIR"],
                          str(args.prefix / "lib/hdf5/plugin"))
         self.assertEqual(builder.parse_args(["--libs", "bitshuffle"]).libs, ["caliper", "lz4", "bitshuffle"])
+        self.assertEqual(builder.parse_args(["--libs", "hdf5_zstd"]).libs, ["caliper", "zstd", "hdf5_zstd"])
 
 
 if __name__ == "__main__":
