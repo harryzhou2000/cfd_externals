@@ -26,7 +26,7 @@
   },
   "amgx": {
     "repository": "https://github.com/harryzhou2000/AMGX.git",
-    "revision": "c1dacc5974596af99c1880d403bb9b50237a3784",
+    "revision": "5dbd1901d0750d28db7d64484eda62a3afa24499",
     "upstream_revision": "cc1cebdbb32b14d33762d4ddabcb2e23c1669f47",
     "native_storage_api": 1,
     "allocation_diagnostics_api": 1,
